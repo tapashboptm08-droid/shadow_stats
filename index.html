@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { background: #000; color: #00ffff; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 10px; overflow: hidden; }
+        .member-row { 
+            display: flex; align-items: center; background: rgba(0,255,255,0.05); 
+            border: 1px solid #00ffff; margin-bottom: 8px; padding: 8px; border-radius: 8px;
+            text-decoration: none; color: inherit; transition: 0.3s;
+        }
+        .pfp { width: 40px; height: 40px; border-radius: 50%; border: 2px solid #6600ff; margin-right: 12px; }
+        .info { text-align: left; flex-grow: 1; }
+        .username { font-weight: bold; font-size: 14px; display: block; color: #fff; }
+        .stats { font-size: 10px; color: #aaa; margin-top: 2px; }
+        .rating-box { color: #00ffff; font-weight: bold; }
+        .loading { text-align: center; font-size: 12px; margin-top: 30px; letter-spacing: 2px; }
+    </style>
+</head>
+<body>
+    <div id="display-area"><div class="loading">SYNCING RECRUITS...</div></div>
+
+    <script>
+        async function getPlayerData(username) {
+            try {
+                const [pResp, sResp] = await Promise.all([
+                    fetch(`https://api.chess.com/pub/player/${username}`),
+                    fetch(`https://api.chess.com/pub/player/${username}/stats`)
+                ]);
+                const pData = await pResp.json();
+                const sData = await sResp.json();
+                return {
+                    avatar: pData.avatar || 'https://www.chess.com/bundles/web/images/noavatar_l.84a92b24.gif',
+                    rapid: sData.chess_rapid?.last?.rating || '?',
+                    blitz: sData.chess_blitz?.last?.rating || '?'
+                };
+            } catch { return null; }
+        }
+
+        async function init() {
+            const params = new URLSearchParams(window.location.search);
+            const club = params.get('club') || 'shadow-fianchetto';
+            const area = document.getElementById('display-area');
+
+            try {
+                const res = await fetch(`https://api.chess.com/pub/club/${club}/members`);
+                const data = await res.json();
+                // Get all members, reverse to get newest, take top 3
+                const newest = (data.all_time || []).reverse().slice(0, 3);
+
+                area.innerHTML = '';
+                for (let m of newest) {
+                    const extra = await getPlayerData(m.username);
+                    const row = document.createElement('a');
+                    row.className = 'member-row';
+                    row.href = `https://www.chess.com/member/${m.username}`;
+                    row.target = '_blank';
+                    row.innerHTML = `
+                        <img src="${extra.avatar}" class="pfp">
+                        <div class="info">
+                            <span class="username">@${m.username}</span>
+                            <div class="stats">Rapid: <span class="rating-box">${extra.rapid}</span> | Blitz: <span class="rating-box">${extra.blitz}</span></div>
+                        </div>
+                    `;
+                    area.appendChild(row);
+                }
+            } catch (e) { area.innerHTML = "DATABASE ERROR"; }
+        }
+        init();
+    </script>
+</body>
+</html>
